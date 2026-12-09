@@ -1,76 +1,89 @@
-# Weave Router — análisis prático
+# Weave Router — hands-on analysis
 
-Pruebas reales del [Weave Router](https://weaveos.com) (weavemax.com) sobre Claude Code
-v2.1.340 y OpenCode v2.5.0, con el plan Max de Weave durante el mes gratis.
+Real testing of the [Weave Router](https://weaveos.com) (weavemax.com) with Claude Code
+v2.1.340 and OpenCode v2.5.0, on the Weave Max plan during the free month.
 
-Todo lo que está aquí salió de ejecutar el producto, no de leer su documentación. Los
-cifras de costo vienen de las cabeceras `x-router-*` que el router devuelve y que nadie
-documenta.
+Everything here came from running the product, not from reading its documentation. The
+cost figures come from the `x-router-*` response headers the router returns and nobody
+documents.
 
-## Qué se probó
+## What was tested
 
-Una tarea real de un operador de Kubernetes: implementar el `PostgresClusterSpec` con
-reglas de validación CEL sobre un esqueleto de kubebuilder v4, generar el CRD y
-escribir los tests de envtest.
+A real Kubernetes operator task: implement `PostgresClusterSpec` with CEL validation
+rules on a kubebuilder v4 scaffold, generate the CRD, and write the envtest suite.
 
-La misma tarea se corrió dos veces:
+The same task was run twice:
 
-- **Con el router**: el modelo lo eligió el router.
-- **Sin el router** (control): Claude Sonnet 5.5 directo a Anthropic.
+- **With the router**: the router chose the model.
+- **Without the router** (control): Claude Sonnet 5.5 direct to Anthropic.
 
-## Resultados en una línea
+## Results in one paragraph
 
-Los dos produjeron código equivalente y las dos implementaciones pasaron las mismas seis
-validaciones contra un API server real. El control **no pudo** correr los generadores
-porque el sistema de permisos le denegó tres llamadas; el modelo que eligió el router
-los corrió sin que nadie se lo pidiera.
+Both produced equivalent code, and both implementations passed the same six validations
+against a live API server. The control **could not** run the generators, because the
+permission system denied three Bash calls. The model the router chose ran them without
+being asked.
 
-Costo: **$0.192354** el control (Sonnet 5.5, precio de lista) contra **~$0.0002 por
-llamada** el router. Tres órdenes de magnitud, no 40%.
+Cost: **$0.192354** for the control (Sonnet 5.5, list price) against **~$0.0002 per
+call** for the router. Three orders of magnitude, not 40%.
 
-## Documentos
+## Documents
 
-| Archivo | Contenido |
+| File | Contents |
 |---|---|
-| [`RESUMEN.md`](RESUMEN.md) | Los 37 puntos de fricción, agrupados por tema, en español |
-| [`NOTES.md`](NOTES.md) | El detalle técnico en inglés, con las citas textuales |
-| [`findings/`](findings) | Los datos crudos: cabeceras, costos, logs |
-| [`data/`](data) | Salidas de las pruebas, en JSON |
+| [`NOTES.md`](NOTES.md) | The 37 observations, grouped by topic, with verbatim quotes |
+| [`findings/friction-log.md`](findings/friction-log.md) | Every error message and misbehaviour, quoted |
+| [`findings/cel-implementations/`](findings/cel-implementations) | Both CEL implementations, side by side |
+| [`data/`](data) | Raw measurements as JSON: headers, costs, pinning results |
+| [`probe.py`](probe.py) | Reproduces the measurements; reads the key from the environment |
 
-## Los siete hallazgos principales
+## The seven main findings
 
-1. **Pedir un modelo no lo fija.** Pedí `minimax/minimax-m4` tres veces y recibí
-   `minimax/minimax-m3.1-flash` las tres. El router sustituye en silencio y reporta el
-   modelo sustituido.
-2. **El control de la elección vive en el arnés, no en el router.** Claude Code acepta
-   cualquier modelo con `--model` (incluidos los que no son de Claude). OpenCode solo
-   ofrece `weave/auto` y rechaza cualquier otro con `Invalid model reference`.
-3. **El router sustituye desde OpenCode pero respeta el pin desde Claude Code.** El
-   mismo `claude-opus-5-5` solicitado sirvió Opus vía Claude Code ($0.080434) y se
-   reescribió a `minimax-m3.1-flash` vía curl directo. La diferencia es la forma de la
-   petición que manda el SDK, no las cabeceras.
-4. **La decisión de ruteo solo existe en cabeceras no documentadas.**
+1. **Asking for a model does not pin it.** I requested `minimax/minimax-m4` three times
+   and got `minimax/minimax-m3.1-flash` every time. The router substitutes silently and
+   reports the substituted model.
+2. **The choice lives in the harness, not the router.** Claude Code accepts any model
+   with `--model`, including non-Claude ones. OpenCode offers only `weave/auto` and
+   rejects everything else with `Invalid model reference`.
+3. **The router substitutes for OpenCode but honours the pin for Claude Code.** The
+   same `claude-opus-5-5` request served Opus via Claude Code ($0.080434) and was
+   rewritten to `minimax/minimax-m3.1-flash` via a direct curl. The difference is the
+   request shape the SDK sends, not the headers.
+4. **The routing decision exists only in undocumented headers.**
    `x-router-decision: hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash)`.
-   El clasificador de dificultad funciona (`low` vs `medium`), pero el grupo no cambia
-   el modelo. No hay API para consultar el historial: seis rutas probadas, todas 404.
-5. **La instalación no avisa de lo que cambia.** Apaga
-   `CLAUDE_CODE_AUTO_MODE_SERVER=0` (la revisión de seguridad del modo automático),
-   añade `Co-Authored-By` a los commits, y sin `--scope` redirige todo tu Claude Code.
-6. **La clave decide a qué organización se cobra, y el error no lo dice.** Dos claves con
-   el mismo correo Gmail (con y sin puntos) apuntaron a organizaciones distintas. El
-   panel cuenta "2 engineers" cuando eres uno.
-7. **El arnés reporta costo 0** aunque el router sí calcula el gasto. Venden ahorro y
-   el cliente no puede verificarlo.
+   The difficulty classifier works (`low` vs `medium`), but the group does not change the
+   model. There is no API for the decision history: six routes probed, all 404.
+5. **The installer does not announce what it changes.** It sets
+   `CLAUDE_CODE_AUTO_MODE_SERVER=0` (the auto-mode safety check), adds `Co-Authored-By`
+   to commits, and without `--scope` reroutes all of your Claude Code.
+6. **The key decides which organization gets billed, and the error does not say so.**
+   Two keys with the same Gmail address (with and without dots) pointed at different
+   organizations. The dashboard counted "2 engineers" when there was one.
+7. **The harness reports cost 0** even though the router computes the real spend. They
+   sell savings and the customer cannot check the claim.
 
-## Detalle de cada hallazgo
+## Detail on each finding
 
-En [`RESUMEN.md`](RESUMEN.md), con el contexto de cómo se obtuvo cada dato.
+In [`NOTES.md`](NOTES.md), with the context of how each piece of data was obtained, and
+in [`findings/friction-log.md`](findings/friction-log.md) for the quoted error messages.
 
-## Advertencias
+## Reproducing
 
-- OpenCode y el router envían tu código a proveedores de modelos abiertos. No usarlo
-  en repositorios con secretos ni datos sensibles.
-- La instalación a nivel de usuario de OpenCode aplica a todos tus proyectos.
-- El mes gratis de Max son 30 días; después son 10 USD por asiento y por mes.
-- Ninguna clave del router ni del router de Weave está en este repositorio. Todos los
-  valores sensibles se leen de variables de entorno.
+```bash
+export WEAVE_ROUTER_KEY=...       # rk_...
+export WEAVE_USER_EMAIL=...
+export WEAVE_USER_NAME=...
+
+python3 probe.py models           # which model answers each prompt length
+python3 probe.py pin minimax/minimax-m4   # does asking for a model pin it?
+python3 probe.py cost "your prompt"        # cost of one call, with the headers
+```
+
+## Warnings
+
+- OpenCode and the router send your code to open-source model providers. Do not use them
+  on repositories with secrets or sensitive data.
+- The user-scope OpenCode install applies to all your projects.
+- The Max free month is 30 days; after that it is $10 per seat per month.
+- No router key or Weave credential is in this repository. Every sensitive value is read
+  from an environment variable.

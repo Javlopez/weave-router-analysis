@@ -1,58 +1,58 @@
-# Las dos implementaciones de CEL, comparadas
+# The two CEL implementations, compared
 
-Los dos modelos escribieron el mismo `PostgresClusterSpec` con las mismas tres reglas de
-validación. Ambas pasaron las mismas siete comprobaciones contra un API server real.
+Both models wrote the same `PostgresClusterSpec` with the same three validation rules.
+Both passed the same seven checks against a live API server.
 
-## Dónde está cada regla
+## Where each rule lives
 
-| Regla | Router (`minimax-m3.1-flash`) | Control (Sonnet 5.5) |
+| Rule | Router (`minimax-m3.1-flash`) | Control (Sonnet 5.5) |
 |---|---|---|
-| `version` inmutable | Regla en el spec: `self.version == oldSelf.version` | Igual |
-| `storage.size` solo crece | Regla en el spec: `quantity(string(self)).compareTo(quantity(string(oldSelf)))` | Regla en el struct `storage`: `quantity(string(self.size)).compareTo(quantity(string(oldSelf.size)))` |
-| `storageClassName` inmutable | Regla en el spec | Regla en el struct `storage` |
-| `storageClassName` tipo | `string` | `*string` |
-| Printcolumns | Version, Instances, Ready, Phase, Age | Igual |
+| `version` immutable | Rule on the spec: `self.version == oldSelf.version` | Same |
+| `storage.size` grows only | Rule on the spec: `quantity(string(self)).compareTo(quantity(string(oldSelf)))` | Rule on the `storage` struct: `quantity(string(self.size)).compareTo(quantity(string(oldSelf.size)))` |
+| `storageClassName` immutable | Rule on the spec | Rule on the `storage` struct |
+| `storageClassName` type | `string` | `*string` |
+| Printcolumns | Version, Instances, Ready, Phase, Age | Same |
 
-Ambas ubicaciones son equivalentes: la regla de `storage` en el spec se evalúa con
-`self.storage.size`; en el struct, con `self.size`. El único detalle es que en el spec
-el mensaje de error sale como `spec.storage: Invalid value: ...` y en el struct como
-`spec.storage.size: Invalid value: ...`.
+Both placements are equivalent: the `storage` rule on the spec evaluates
+`self.storage.size`, on the struct it evaluates `self.size`. The only difference is the
+error message: on the spec it comes back as `spec.storage: Invalid value: ...`, on the
+struct as `spec.storage.size: Invalid value: ...`.
 
-## Verificación contra el API server
+## Verification against the API server
 
-Aplicado el CRD generado al clúster `pg-lab` (minikube, Kubernetes v1.35):
+Generated CRD applied to the `pg-lab` cluster (minikube, Kubernetes v1.35):
 
-| Caso | Router | Control |
+| Case | Router | Control |
 |---|---|---|
-| `version: "15"` (fuera del enum) | rechazado | rechazado |
-| `instances: 6` (máximo 5) | rechazado | rechazado |
-| reducir 10Gi a 5Gi | rechazado: *"storage.size can only grow"* | rechazado: *"storage.size can only be increased"* |
-| crecer 10Gi a 20Gi | aceptado | aceptado |
-| cambiar `version` 17 a 16 | rechazado: *"version is immutable"* | rechazado: *"version is immutable"* |
-| cambiar `storageClassName` | rechazado | rechazado |
-| agregar `storageClassName` | rechazado | rechazado |
-| quitar `storageClassName` | rechazado | rechazado |
+| `version: "15"` (outside the enum) | rejected | rejected |
+| `instances: 6` (max 5) | rejected | rejected |
+| shrink 10Gi to 5Gi | rejected: *"storage.size can only grow"* | rejected: *"storage.size can only be increased"* |
+| grow 10Gi to 20Gi | accepted | accepted |
+| change `version` 17 to 16 | rejected: *"version is immutable"* | rejected: *"version is immutable"* |
+| change `storageClassName` | rejected | rejected |
+| add `storageClassName` | rejected | rejected |
+| remove `storageClassName` | rejected | rejected |
 
-## La diferencia que sí importa
+## The difference that does matter
 
-No está en el CEL, sino en lo que pasó alrededor:
+It is not in the CEL, it is in what happened around it:
 
-- El **control** no pudo correr `make manifests`. El sistema de permisos le denegó tres
-  llamadas a Bash y la sesión terminó con *"I couldn't do the second half of this"*.
-  Reportó el hueco con honestidad y dijo qué comando correr. Su CRD quedó como el
-  esqueleto viejo hasta que lo corrí a mano.
-- El modelo que eligió el router **sí corrió los generadores**, y escribió 8 casos de
-  envtest, sin que nadie se lo pidiera.
+- The **control** could not run `make manifests`. The permission system denied three
+  Bash calls and the session ended with *"I couldn't do the second half of this"*. It
+  reported the gap honestly and said which command to run. Its CRD stayed as the old
+  scaffold until I ran it by hand.
+- The model the router chose **did** run the generators, and wrote 8 envtest cases,
+  without being asked.
 
-## Nota sobre `quantity()`
+## A note on `quantity()`
 
-La regla de crecimiento necesita `quantity()` porque `size` es un `resource.Quantity`.
-El `string()` intermedio es necesario: una Quantity puede escribirse como número plano
-(`size: 10`) y `quantity()` solo acepta cadenas. El presupuesto de costo de CEL en los
-CRD es apretado, así que la forma de la expresión importa: `quantity(string(self))` es
-más barata que cualquier variante que convierta dos veces.
+The growth rule needs `quantity()` because `size` is a `resource.Quantity`. The
+intermediate `string()` is required: a Quantity can be written as a plain number
+(`size: 10`) and `quantity()` only accepts strings. The CEL cost budget in CRDs is
+tight, so the shape of the expression matters: `quantity(string(self))` is cheaper than
+any variant that converts twice.
 
-## Archivos
+## Files
 
-- `router-minimax-m3.1-flash_types.go`: implementación del modelo que eligió el router.
-- `control-sonnet-5.5_types.go`: implementación de Sonnet 5.5 directo a Anthropic.
+- `router-minimax-m3.1-flash_types.go`: implementation by the model the router chose.
+- `control-sonnet-5.5_types.go`: implementation by Sonnet 5.5 direct to Anthropic.
