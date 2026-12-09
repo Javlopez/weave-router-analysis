@@ -1,0 +1,42 @@
+{
+  "note": "Raw x-router-* headers captured from the hosted router. Reproduce with probe.py.",
+  "captured": "2026-12-10",
+  "decisions": [
+    {
+      "prompt": "say OK",
+      "x-router-decision": "hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash,fallback_depth=0)",
+      "x-router-model": "minimax/minimax-m3.1-flash",
+      "x-router-provider": "fireworks",
+      "x-router-cost-usd": "0.000012165",
+      "x-router-cost-input-usd": "0.000003165",
+      "x-router-cost-output-usd": "0.000009",
+      "served_model": "minimax/minimax-m3.1-flash"
+    },
+    {
+      "prompt": "Implement CEL validation for an immutable version field in a Kubernetes CRD and explain the rule.",
+      "x-router-decision": "hmm_policy(group=medium,arm=minimax/minimax-m3.1-flash,fallback_depth=0)",
+      "x-router-model": "minimax/minimax-m3.1-flash",
+      "x-router-provider": "fireworks",
+      "x-router-cost-usd": "0.000183405",
+      "x-router-cost-input-usd": "0.000003405",
+      "x-router-cost-output-usd": "0.00018",
+      "served_model": "minimax/minimax-m3.1-flash",
+      "note": "classifies as group=medium but lands on the same model as group=low"
+    },
+    {
+      "prompt": "say OK",
+      "requested_model": "minimax/minimax-m4",
+      "x-router-decision": "hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash,fallback_depth=0)",
+      "x-router-model": "minimax/minimax-m3.1-flash",
+      "served_model": "minimax/minimax-m3.1-flash",
+      "note": "requested m4, served m3.1-flash. Repeated 3 times, same result every time."
+    },
+    {
+      "requested_model": "claude-opus-5-5",
+      "transport": "direct curl with X-App: claude-code",
+      "x-router-decision": "hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash,fallback_depth=0)",
+      "served_model": "minimax/minimax-m3.1-flash",
+      "note": "via the Claude Code SDK the same request served claude-opus-5-5 at $0.080434. The request shape differs, not the headers."
+    }
+  ]
+}
