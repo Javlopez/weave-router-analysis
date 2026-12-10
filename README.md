@@ -42,30 +42,29 @@ affordable, not turns free.
 | [`findings/cel-implementations/`](findings/cel-implementations) | Both CEL implementations, side by side |
 | [`data/`](data) | Raw measurements as JSON: headers, costs, pinning results |
 | [`probe.py`](probe.py) | Reproduces the measurements; reads the key from the environment |
+| [`runbook/runbook.py`](runbook/runbook.py) | Full exercise of the router: catalog, policy, pinning, upstream health, cost |
 
-## The seven main findings
+## The six main findings
 
-1. **Asking for a model does not pin it.** I requested `minimax/minimax-m4` three times
-   and got `minimax/minimax-m3.1-flash` every time. The router substitutes silently and
-   reports the substituted model.
-2. **The choice lives in the harness, not the router.** Claude Code accepts any model
-   with `--model`, including non-Claude ones. OpenCode offers only `weave/auto` and
-   rejects everything else with `Invalid model reference`.
-3. **The router substitutes for OpenCode but honours the pin for Claude Code.** The
-   same `claude-opus-5-5` request served Opus via Claude Code ($0.080434) and was
-   rewritten to `minimax/minimax-m3.1-flash` via a direct curl. The difference is the
-   request shape the SDK sends, not the headers.
-4. **The routing decision exists only in undocumented headers.**
+1. **Pinning works only for models the organization can serve.** Requesting
+   `qwen/qwen3-coder-next` or `deepseek/deepseek-v4-flash` gets you exactly those.
+   Requesting `minimax/minimax-m4`, `claude-sonnet-5-5` or `gpt-6-luna` gets you
+   `minimax/minimax-m3.1-flash` instead, with nothing in the response saying so. The
+   criterion is the organization's servable set, not the provider or the price.
+2. **`POST /v1/route` is the cheapest way to see what the router will do**, and it does
+   not call the provider. It is not in the installer and I found no issue about it. But
+   it does not always match what the router actually serves.
+3. **The routing decision exists only in undocumented headers.**
    `x-router-decision: hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash)`.
    The difficulty classifier works (`low` vs `medium`), but the group does not change the
    model. There is no API for the decision history: six routes probed, all 404.
-5. **The installer does not announce what it changes.** It sets
+4. **The installer does not announce what it changes.** It sets
    `CLAUDE_CODE_AUTO_MODE_SERVER=0` (the auto-mode safety check), adds `Co-Authored-By`
    to commits, and without `--scope` reroutes all of your Claude Code.
-6. **The key decides which organization gets billed, and the error does not say so.**
+5. **The key decides which organization gets billed, and the error does not say so.**
    Two keys with the same Gmail address (with and without dots) pointed at different
    organizations. The dashboard counted "2 engineers" when there was one.
-7. **The harness reports cost 0** even though the router computes the real spend. They
+6. **The harness reports cost 0** even though the router computes the real spend. They
    sell savings and the customer cannot check the claim.
 
 ## Detail on each finding
@@ -83,6 +82,23 @@ export WEAVE_USER_NAME=...
 python3 probe.py models           # which model answers each prompt length
 python3 probe.py pin minimax/minimax-m4   # does asking for a model pin it?
 python3 probe.py cost "your prompt"        # cost of one call, with the headers
+```
+
+The runbook does the same in one pass and prints tables:
+
+```bash
+python3 runbook/runbook.py all
+```
+
+```
+## Catalog
+  requested                          served                             pinnable
+  qwen/qwen3-coder-next              qwen/qwen3-coder-next              yes
+  deepseek/deepseek-v4-flash         deepseek/deepseek-v4-flash         yes
+  minimax/minimax-m3.1-flash         minimax/minimax-m3.1-flash         yes
+  minimax/minimax-m4                 minimax/minimax-m3.1-flash         NO
+  claude-sonnet-5-5                  minimax/minimax-m3.1-flash         NO
+  gpt-6-luna                         minimax/minimax-m3.1-flash         NO
 ```
 
 ## Warnings

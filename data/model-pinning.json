@@ -3,30 +3,112 @@
   "claude_code_through_router": {
     "note": "Claude Code pins honoured through the router. Non-Claude models print 'unrecognized_model' but work.",
     "results": [
-      {"model": "claude-sonnet-5-5", "served": "claude-sonnet-5-5", "cost_usd": 0.040277},
-      {"model": "claude-haiku-5-5", "served": "claude-haiku-5-5", "cost_usd": 0.0021551},
-      {"model": "deepseek/deepseek-v4-flash", "served": "deepseek/deepseek-v4-flash", "cost_usd": 0.0052048},
-      {"model": "qwen/qwen3-coder-next", "served": "qwen/qwen3-coder-next", "cost_usd": 0.08586},
-      {"model": "claude-opus-5-5", "served": "claude-opus-5-5", "cost_usd": 0.080434}
+      {
+        "model": "claude-sonnet-5-5",
+        "served": "claude-sonnet-5-5",
+        "cost_usd": 0.040277
+      },
+      {
+        "model": "claude-haiku-5-5",
+        "served": "claude-haiku-5-5",
+        "cost_usd": 0.0021551
+      },
+      {
+        "model": "deepseek/deepseek-v4-flash",
+        "served": "deepseek/deepseek-v4-flash",
+        "cost_usd": 0.0052048
+      },
+      {
+        "model": "qwen/qwen3-coder-next",
+        "served": "qwen/qwen3-coder-next",
+        "cost_usd": 0.08586
+      },
+      {
+        "model": "claude-opus-5-5",
+        "served": "claude-opus-5-5",
+        "cost_usd": 0.080434
+      }
     ]
   },
   "opencode_through_router": {
     "note": "OpenCode refuses any model except weave/auto.",
     "results": [
-      {"model": "claude-sonnet-5-5", "error": "Invalid model reference: claude-sonnet-5-5"},
-      {"model": "claude-opus-5-5", "error": "Invalid model reference: claude-opus-5-5"},
-      {"model": "deepseek/deepseek-v4-flash", "error": "Model unavailable: deepseek/deepseek-v4-flash"}
+      {
+        "model": "claude-sonnet-5-5",
+        "error": "Invalid model reference: claude-sonnet-5-5"
+      },
+      {
+        "model": "claude-opus-5-5",
+        "error": "Invalid model reference: claude-opus-5-5"
+      },
+      {
+        "model": "deepseek/deepseek-v4-flash",
+        "error": "Model unavailable: deepseek/deepseek-v4-flash"
+      }
     ],
-    "opencode_models_listing": ["weave/auto", "opencode/* (its own free models)", "ollama/*"],
-    "router_models_command_supports": ["--claude", "--codex"]
+    "opencode_models_listing": [
+      "weave/auto",
+      "opencode/* (its own free models)",
+      "ollama/*"
+    ],
+    "router_models_command_supports": [
+      "--claude",
+      "--codex"
+    ]
   },
   "upstream_health": {
     "note": "Same key, same endpoint. The router does not say which upstream is down.",
     "results": [
-      {"model": "minimax/minimax-m3.1-flash", "http": 200},
-      {"model": "qwen/qwen3-coder-next", "http": 200},
-      {"model": "deepseek/deepseek-v4-flash", "http": 200},
-      {"model": "z-ai/glm-5.2", "http": 502, "message": "Upstream call failed."}
+      {
+        "model": "minimax/minimax-m3.1-flash",
+        "http": 200
+      },
+      {
+        "model": "qwen/qwen3-coder-next",
+        "http": 200
+      },
+      {
+        "model": "deepseek/deepseek-v4-flash",
+        "http": 200
+      },
+      {
+        "model": "z-ai/glm-5.2",
+        "http": 502,
+        "message": "Upstream call failed."
+      }
     ]
+  },
+  "corrected_finding": {
+    "note": "Pinning works only for models the organization can serve. The criterion is the org's servable set, not the provider or the price.",
+    "servable_and_honoured": [
+      "qwen/qwen3-coder-next",
+      "deepseek/deepseek-v4-flash",
+      "minimax/minimax-m3.1-flash",
+      "z-ai/glm-5.2"
+    ],
+    "substituted": {
+      "minimax/minimax-m4": "minimax/minimax-m3.1-flash",
+      "claude-sonnet-5-5": "minimax/minimax-m3.1-flash",
+      "claude-haiku-5-5": "minimax/minimax-m3.1-flash",
+      "gpt-6-luna": "minimax/minimax-m3.1-flash"
+    },
+    "missing_signal": "No response header or field names the requested model. x-router-model names the model that served. The client must compare on every response.",
+    "force_header_conflict": "body weave-auto + x-weave-force-model -> HTTP 409 routing_model_conflicts_with_force_model"
+  },
+  "route_endpoint": {
+    "note": "POST /v1/route returns the decision without calling the provider. It is not in the installer and I found no issue about it.",
+    "response_fields": [
+      "model",
+      "provider",
+      "effort",
+      "reason"
+    ],
+    "observed_mismatch": {
+      "prompt": "Explain the CEL validation rules in a Kubernetes CRD.",
+      "route_said": "minimax/minimax-m3.1-flash",
+      "served": "deepseek/deepseek-v4.1-flash",
+      "rate": "1 of 4 repeated calls",
+      "fallback_header": "none, x-router-fallback-from absent on the mismatching call"
+    }
   }
 }
