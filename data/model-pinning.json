@@ -54,7 +54,8 @@
     "router_models_command_supports": [
       "--claude",
       "--codex"
-    ]
+    ],
+    "root_cause": "The installer's OpenCode provider block carries no X-Weave-Model-Passthrough header and declares only the auto model. Proposed fix: weave-os/router#2970."
   },
   "upstream_health": {
     "note": "Same key, same endpoint. The router does not say which upstream is down.",
@@ -93,7 +94,8 @@
       "gpt-6-luna": "minimax/minimax-m3.1-flash"
     },
     "missing_signal": "No response header or field names the requested model. x-router-model names the model that served. The client must compare on every response.",
-    "force_header_conflict": "body weave-auto + x-weave-force-model -> HTTP 409 routing_model_conflicts_with_force_model"
+    "force_header_conflict": "body weave-auto + x-weave-force-model -> HTTP 409 routing_model_conflicts_with_force_model",
+    "classifier_caveat": "A turn with no tools, max_tokens <= 256 and <= 3 messages is a classifier turn and is served as requested regardless of the passthrough header. Short curl probes cannot show routing behaviour."
   },
   "route_endpoint": {
     "note": "POST /v1/route returns the decision without calling the provider. It is not in the installer and I found no issue about it.",
@@ -109,6 +111,27 @@
       "served": "deepseek/deepseek-v4.1-flash",
       "rate": "1 of 4 repeated calls",
       "fallback_header": "none, x-router-fallback-from absent on the mismatching call"
-    }
+    },
+    "cause": "Full /v1/route calls the routing function directly and skips the turn loop (no session pins, per-turn policy context or task domain); compact mode runs the turn loop in decision-only mode. Reported as weave-os/router#2957."
+  },
+  "opencode_passthrough_experiment": {
+    "note": "Real tool-using OpenCode turns, model declared under provider.weave.models; requested/served read from GET /v1/sessions/:id/cost.",
+    "results": [
+      {
+        "config": "declared, no passthrough header",
+        "requested": "qwen/qwen3-coder-next",
+        "served": "minimax/minimax-m3.1-flash"
+      },
+      {
+        "config": "declared + X-Weave-Model-Passthrough: 1",
+        "requested": "qwen/qwen3-coder-next",
+        "served": "qwen/qwen3-coder-next"
+      },
+      {
+        "config": "weave/auto + X-Weave-Model-Passthrough: 1",
+        "requested": "auto",
+        "served": "minimax/minimax-m3.1-flash"
+      }
+    ]
   }
 }

@@ -19,6 +19,7 @@ write-up is in [`../NOTES.md`](../NOTES.md).
    where it is installed. It looks like the install failed when it didn't.
 5. **`status` does not report OpenCode's own state.** It lists Claude Code and Codex
    only, so the target you just installed is the one missing from the report.
+   Reported as weave-os/router#2958; fixes in #2960 / #2962.
 6. **`status` says "no routed turn yet" after 39 requests.** It reads the saved
    settings, not the session history, so it cannot tell a live install from a working
    one.
@@ -96,8 +97,11 @@ write-up is in [`../NOTES.md`](../NOTES.md).
     works. The failure depends on the model that was picked, not on the prompt.
 29. **The router substitutes for OpenCode but honours the pin for Claude Code.** The
     same `claude-opus-5-5` request served Opus via Claude Code ($0.080434) and was
-    rewritten to `minimax/minimax-m3.1-flash` via a direct curl with the same headers.
-    The difference is the request shape the Claude Code SDK sends, not the headers.
+    rewritten to `minimax/minimax-m3.1-flash` via a direct curl.
+    *Corrected:* I first blamed the request shape the Claude Code SDK sends. The cause
+    is what the installer configures: Claude Code sends `X-Weave-Model-Passthrough: 1`
+    and its own Claude login; OpenCode sends neither. Fix proposed in
+    weave-os/router#2970.
 30. **I typed "good morning" expecting a greeting** and the agent read the whole repo on
     its own: 32 messages, 30 tool calls, regenerated `zz_generated.deepcopy.go` and ended
     with a project status report. The prompt was empty, so this may be fine, but it is

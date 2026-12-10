@@ -41,19 +41,23 @@ affordable, not turns free.
 | [`findings/friction-log.md`](findings/friction-log.md) | Every error message and misbehaviour, quoted |
 | [`findings/cel-implementations/`](findings/cel-implementations) | Both CEL implementations, side by side |
 | [`data/`](data) | Raw measurements as JSON: headers, costs, pinning results |
-| [`probe.py`](probe.py) | Reproduces the measurements; reads the key from the environment |
+| [`probe.py`](probe.py) | Reproduces the measurements, including per-session cost; reads the key from the environment |
 | [`runbook/runbook.py`](runbook/runbook.py) | Full exercise of the router: catalog, policy, pinning, upstream health, cost |
 
 ## The six main findings
 
-1. **Pinning works only for models the organization can serve.** Requesting
-   `qwen/qwen3-coder-next` or `deepseek/deepseek-v4-flash` gets you exactly those.
-   Requesting `minimax/minimax-m4`, `claude-sonnet-5-5` or `gpt-6-luna` gets you
-   `minimax/minimax-m3.1-flash` instead, with nothing in the response saying so. The
-   criterion is the organization's servable set, not the provider or the price.
+1. **Pinning needs two things: the `X-Weave-Model-Passthrough: 1` header and a model
+   the organization can serve.** With the header, `qwen/qwen3-coder-next` or
+   `deepseek/deepseek-v4-flash` get you exactly those, while `minimax/minimax-m4`,
+   `claude-sonnet-5-5` or `gpt-6-luna` get you `minimax/minimax-m3.1-flash` instead,
+   with nothing in the response saying so. Without the header, even a servable model is
+   routed on a real agent turn. The installer sets the header for Claude Code but not
+   for OpenCode, which is why `opencode run --model` could never pin (fix proposed in
+   [weave-os/router#2970](https://github.com/weave-os/router/pull/2970)).
 2. **`POST /v1/route` is the cheapest way to see what the router will do**, and it does
-   not call the provider. It is not in the installer and I found no issue about it. But
-   it does not always match what the router actually serves.
+   not call the provider. But in its default (full) mode it does not run the turn loop
+   the real request goes through, so it can predict a different model than the one
+   served. See [Corrections](#corrections-after-reading-the-source).
 3. **The routing decision exists only in undocumented headers.**
    `x-router-decision: hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash)`.
    The difficulty classifier works (`low` vs `medium`), but the group does not change the
@@ -66,6 +70,50 @@ affordable, not turns free.
    organizations. The dashboard counted "2 engineers" when there was one.
 6. **The harness reports cost 0** even though the router computes the real spend. They
    sell savings and the customer cannot check the claim.
+
+## Corrections after reading the source
+
+The first write-up was based only on black-box testing. Reading the router source
+(it is open source) and re-testing changed three conclusions:
+
+- **Short test calls are misleading.** A turn with no tools, `max_tokens` of 256 or
+  less and at most 3 messages is treated as a classifier turn, and the router serves
+  the requested model as-is, header or not. A `curl` with "say OK" therefore makes
+  pinning look like it works everywhere. Only real agent turns (with tools) show the
+  routing behaviour. Measured through OpenCode with a tool-using prompt:
+
+  | Config | Requested | Served |
+  |---|---|---|
+  | Model declared, no passthrough header | `qwen/qwen3-coder-next` | `minimax/minimax-m3.1-flash` |
+  | Model declared + `X-Weave-Model-Passthrough: 1` | `qwen/qwen3-coder-next` | `qwen/qwen3-coder-next` |
+  | `weave/auto` + header | `auto` | `minimax/minimax-m3.1-flash` |
+
+- **Claude Code vs OpenCode is not about the SDK request shape.** Earlier I wrote that
+  the router honoured Claude Code's pin because of the request shape the SDK sends.
+  The real difference is what the installer gives each client: Claude Code gets
+  `X-Weave-Model-Passthrough: 1` in `ANTHROPIC_CUSTOM_HEADERS` (and forwards its own
+  Claude login, which is what makes Claude models servable here); Codex has its own
+  native model pin; OpenCode gets neither.
+- **The `/v1/route` mismatch has a cause.** The full `/v1/route` path calls the
+  routing function directly and skips the turn loop, so it does not see session pins,
+  per-turn policy context or the task domain. The compact mode goes through the turn
+  loop in decision-only mode. That is why the preview and the served arm can diverge.
+
+There is also a per-session endpoint I had missed: `GET /v1/sessions/:session_id/cost`
+(with `X-Weave-Router-Key`) returns `context_snapshot.requested_model` and
+`served_model`. OpenCode's own session id (`ses_...`) works as the session id. It is the
+easiest way to check what actually served a session.
+
+## Upstream
+
+What came out of this analysis on [weave-os/router](https://github.com/weave-os/router):
+
+| | Item | State |
+|---|---|---|
+| Issue | [#2956](https://github.com/weave-os/router/issues/2956) A passthrough request for a model the org cannot serve is silently replaced | closed |
+| Issue | [#2957](https://github.com/weave-os/router/issues/2957) `POST /v1/route` can predict a different model than the one served | open; docs PR [#2961](https://github.com/weave-os/router/pull/2961) by another contributor |
+| Issue | [#2958](https://github.com/weave-os/router/issues/2958) OpenCode: `status` omits it and `opencode run --model` cannot reach a router model | open; status row in [#2960](https://github.com/weave-os/router/pull/2960) / [#2962](https://github.com/weave-os/router/pull/2962) by other contributors |
+| PR | [#2970](https://github.com/weave-os/router/pull/2970) Honor `opencode --model weave/<model>` via passthrough | open |
 
 ## Detail on each finding
 
@@ -80,8 +128,9 @@ export WEAVE_USER_EMAIL=...
 export WEAVE_USER_NAME=...
 
 python3 probe.py models           # which model answers each prompt length
-python3 probe.py pin minimax/minimax-m4   # does asking for a model pin it?
+python3 probe.py pin minimax/minimax-m4   # does asking for a model pin it? (sends passthrough)
 python3 probe.py cost "your prompt"        # cost of one call, with the headers
+python3 probe.py session ses_...           # requested vs served model for a session
 ```
 
 The runbook does the same in one pass and prints tables:
