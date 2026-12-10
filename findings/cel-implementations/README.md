@@ -44,6 +44,12 @@ It is not in the CEL, it is in what happened around it:
 - The model the router chose **did** run the generators, and wrote 8 envtest cases,
   without being asked.
 
+The cost difference between the two runs was larger than it first appears, because the
+router's model was served through a flash model whose price is dominated by context
+length rather than output. A trivial reply cost $0.000012; a turn carrying 40k tokens
+of repo context cost $0.0152 (input $0.0146, output $0.0006). The control's single
+Sonnet 5.5 run cost $0.192354 in total.
+
 ## A note on `quantity()`
 
 The growth rule needs `quantity()` because `size` is a `resource.Quantity`. The

@@ -11,7 +11,9 @@
       "output_tokens": 25715,
       "reasoning_tokens": 74304,
       "cache_read_tokens": 7775289,
-      "cost_usd_per_call": 0.000188505,
+      "cost_usd_per_call_realistic_turn": 0.01520235,
+      "cost_usd_per_call_trivial": 0.000012165,
+      "cost_note": "depends on context length: 40k tokens of repo context costs $0.0146 in input and $0.0006 in output",
       "ran_generators": true,
       "wrote_envtest_cases": 8,
       "cel_rules_correct": true

@@ -24,8 +24,14 @@ against a live API server. The control **could not** run the generators, because
 permission system denied three Bash calls. The model the router chose ran them without
 being asked.
 
-Cost: **$0.192354** for the control (Sonnet 5.5, list price) against **~$0.0002 per
-call** for the router. Three orders of magnitude, not 40%.
+Cost: **$0.192354** for the control (Sonnet 5.5, list price) against **~$0.015 per
+router call** on a realistic agent turn (40k tokens of context plus a reply). That is
+more than 10x, not 40%.
+
+A caveat on the router figure: the per-call cost depends almost entirely on context
+length. A trivial reply costs $0.000012; a turn carrying 40k tokens of repo context
+costs $0.015, because input tokens dominate. The cheap-output model makes long contexts
+affordable, not turns free.
 
 ## Documents
 
