@@ -13,6 +13,9 @@ write-up is in [`../NOTES.md`](../NOTES.md).
    a Claude Code notice in the first session, not from the installer. That notice also
    says the check "needs a Claude model", which means the router itself depends on a
    Claude model for Claude Code to stay safe.
+   *Fixed upstream:* weave-os/router#2865 (merged 2026-12-08) stops writing the
+   opt-out and removes an installer-written `"0"` on reinstall; a value the user set
+   themselves is kept.
 3. **It adds `Co-Authored-By: Weave Router <router@weaveos.com>` to commits** by
    default (opt-out, not opt-in). It also puts it in the pull request body.
 4. **`status --claude` without `--scope project` says "not set up"** inside a project

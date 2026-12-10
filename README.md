@@ -62,9 +62,11 @@ affordable, not turns free.
    `x-router-decision: hmm_policy:tool_execution(group=low,arm=minimax/minimax-m3.1-flash)`.
    The difficulty classifier works (`low` vs `medium`), but the group does not change the
    model. There is no API for the decision history: six routes probed, all 404.
-4. **The installer does not announce what it changes.** It sets
-   `CLAUDE_CODE_AUTO_MODE_SERVER=0` (the auto-mode safety check), adds `Co-Authored-By`
-   to commits, and without `--scope` reroutes all of your Claude Code.
+4. **The installer does not announce what it changes.** It adds `Co-Authored-By` to
+   commits, and without `--scope` reroutes all of your Claude Code. It also used to set
+   `CLAUDE_CODE_AUTO_MODE_SERVER=0` (the auto-mode safety check); that was reverted in
+   [weave-os/router#2865](https://github.com/weave-os/router/pull/2865) (merged
+   2026-12-08), which also removes the installer-written value on reinstall.
 5. **The key decides which organization gets billed, and the error does not say so.**
    Two keys with the same Gmail address (with and without dots) pointed at different
    organizations. The dashboard counted "2 engineers" when there was one.

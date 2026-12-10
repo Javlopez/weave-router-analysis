@@ -4,7 +4,7 @@
 - `status --claude` without `--scope project` reports "not set up" inside a project where the router is installed. It looks like the install failed when it didn't.
 - Running the installer without `--scope` writes to the user-level config: my first attempt rerouted all of Claude Code, not just this project.
 - It adds Co-Authored-By to commits by default (opt-out instead of opt-in).
-- The installer sets `CLAUDE_CODE_AUTO_MODE_SERVER=0` in `.claude/settings.local.json`, which turns off Claude Code's server-side auto-mode safety check. The installer never says so; I learned it from a Claude Code notice in the first session.
+- *Fixed upstream later: weave-os/router#2865 (merged 2026-12-08) stops writing this opt-out and removes the installer-written value on reinstall.* The installer sets `CLAUDE_CODE_AUTO_MODE_SERVER=0` in `.claude/settings.local.json`, which turns off Claude Code's server-side auto-mode safety check. The installer never says so; I learned it from a Claude Code notice in the first session.
 - The banner shows `weave-auto[1m]` and nothing in the UI says which model answered each turn. The real model only shows up in the session `.jsonl` (`message.model`).
 - `models --claude` on the hosted router lists every supported model (~120) but not which ones my org has enabled; I have to go to the dashboard to find out what it can actually pick.
 - The dashboard says "2 engineers seen on inference requests this month", but I'm the only user. My guess: the two installs identified me with `s.javier.lopez@…` and `sjavierlopez@…`. Gmail ignores dots; Weave counts them as two people. That inflates seat counts and per-seat billing.
